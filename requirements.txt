@@ -1,0 +1,6 @@
+﻿# Main OCR pipeline: RapidOCR PP-OCRv5 mobile + ONNXRuntime CPU
+rapidocr==3.9.0
+onnxruntime==1.27.0
+Pillow==11.2.1
+pypdfium2==5.10.1
+sqlalchemy==2.0.41

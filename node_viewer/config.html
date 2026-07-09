@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>规则配置 — 病案节点预览</title>
+  <link rel="stylesheet" href="./config.css">
+</head>
+<body>
+  <div class="cfg-shell">
+
+    <nav class="cfg-nav">
+      <div class="cfg-nav-logo">规则配置</div>
+      <button class="cfg-nav-btn active" data-panel="doc-types">📋 文书类型库</button>
+      <button class="cfg-nav-btn" data-panel="node-mapping">🔤 节点命名规则</button>
+      <button class="cfg-nav-btn" data-panel="title-filters">🚫 标题过滤词黑名单</button>
+      <p class="cfg-nav-hint">修改后点击「保存更改」，下次识别时生效</p>
+    </nav>
+
+    <main class="cfg-main">
+
+      <!-- ── 文书类型库 ── -->
+      <div id="doc-types" class="cfg-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2>文书类型库</h2>
+            <p>对应 document_types.json。算法用此库模糊匹配 OCR 识别出的文书标题，相似度超过阈值即视为命中。</p>
+          </div>
+          <div class="panel-actions">
+            <button id="addDocTypeBtn" class="btn-secondary">＋ 新增文书类型</button>
+            <button id="saveDocTypesBtn" class="btn-primary">保存更改</button>
+          </div>
+        </div>
+        <div id="docTypesList"></div>
+      </div>
+
+      <!-- ── 节点命名规则 ── -->
+      <div id="node-mapping" class="cfg-panel" hidden>
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2>节点命名规则</h2>
+            <p>对应 node_mapping.json。以下三类规则按顺序依次应用，将 OCR 文书标题归一化为标准节点名。</p>
+          </div>
+          <div class="panel-actions">
+            <button id="saveNodeMappingBtn" class="btn-primary">保存更改</button>
+          </div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-header">
+            <h3>① 后缀同义词</h3>
+            <p>先把标题末尾的「左侧后缀」替换为「右侧后缀」，再做后续匹配。用于合并写法变体，如"评估记录"→"评估单"。</p>
+          </div>
+          <div id="suffixSynonymsList" class="kv-list"></div>
+          <button class="kv-add-btn" data-target="suffixSynonymsList">＋ 添加一行</button>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-header">
+            <h3>② 后缀归一化</h3>
+            <p>标题末尾匹配「左侧后缀」时，节点名统一为「右侧值」。如"生化报告单"→"检验报告"。</p>
+          </div>
+          <div id="suffixNormList" class="kv-list"></div>
+          <button class="kv-add-btn" data-target="suffixNormList">＋ 添加一行</button>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-header">
+            <h3>③ 精确别名</h3>
+            <p>OCR 识别到「左侧精确名称」时，直接映射为「右侧节点名」。</p>
+          </div>
+          <div id="exactAliasesList" class="kv-list"></div>
+          <button class="kv-add-btn" data-target="exactAliasesList">＋ 添加一行</button>
+        </div>
+
+        <div class="rule-section readonly-section">
+          <div class="rule-section-header">
+            <h3>包含匹配规则 <span class="readonly-badge">只读</span></h3>
+            <p>标题中含有下列关键词时强制归入指定节点名。影响范围较大，需修改请联系技术人员直接编辑 node_mapping.json。</p>
+          </div>
+          <table id="containsTable" class="readonly-table">
+            <thead><tr><th>关键词</th><th>归入节点名</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── 标题过滤词黑名单 ── -->
+      <div id="title-filters" class="cfg-panel" hidden>
+        <div class="panel-header">
+          <div class="panel-title">
+            <h2>标题过滤词黑名单</h2>
+            <p>对应 config.json 的 title_filter_keywords 和 patient_field_keywords。OCR 识别出的文字块如果包含下列词条，会被跳过，不参与文书标题评选。</p>
+          </div>
+          <div class="panel-actions">
+            <button id="saveTitleFiltersBtn" class="btn-primary">保存更改</button>
+          </div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-header">
+            <h3>① 标题过滤词黑名单</h3>
+            <p>医院名称、机构名、签名/日期等表单字段标签，出现即视为该文字块不是文书标题。如果某家医院病历中的正常词被误过滤，从这里删掉；如果发现某类字段标签经常被误选为标题，加进来。</p>
+          </div>
+          <div id="titleFilterTags"></div>
+        </div>
+
+        <div class="rule-section">
+          <div class="rule-section-header">
+            <h3>② 患者信息字段黑名单</h3>
+            <p>姓名、性别、住院号等病历表头患者基本信息字段，出现即视为该文字块不是文书标题。</p>
+          </div>
+          <div id="patientFieldTags"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <div id="toastBar" class="toast-bar" hidden></div>
+  <script src="./config.js"></script>
+</body>
+</html>

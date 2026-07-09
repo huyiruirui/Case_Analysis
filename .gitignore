@@ -1,0 +1,11 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.runtime_uploads/
+.paddlex_cache/
+.paddle_home/
+files_for_analysis/
+results/
+*.db
+*.log
+Microsoft/

@@ -1,0 +1,4 @@
+﻿# Optional dependencies for archived/legacy PaddleOCR scripts only.
+-r requirements.txt
+paddleocr==3.7.0
+paddlepaddle==3.3.1

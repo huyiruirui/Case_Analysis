@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>病历无纸化系统 — 架构图</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    body {
+      font-family: "Microsoft YaHei", sans-serif;
+      background: #f5f7fa;
+      margin: 0;
+      padding: 24px;
+      color: #1a2030;
+    }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    p  { color: #667085; font-size: 13px; margin-top: 0; margin-bottom: 24px; }
+    .mermaid {
+      background: #ffffff;
+      border: 1px solid #d4d9e1;
+      border-radius: 8px;
+      padding: 24px;
+    }
+  </style>
+</head>
+<body>
+  <h1>病历无纸化系统 — 整体架构与数据流</h1>
+  <p>滚动可查看完整流程图，鼠标可缩放（Ctrl + 滚轮）</p>
+
+  <div class="mermaid">
+flowchart TD
+    A["用户\n上传 PDF / 图片"] -->|POST /api/analyze| B
+
+    subgraph server["node_viewer_server.py — HTTP 服务器"]
+        B["接收上传文件\nsave_uploaded_files()"]
+        B --> C["调用核心入口\ngenerate_case_nodes()"]
+        Z1["GET /api/case → 返回病历数据"]
+        Z2["GET /api/pages/:id → 返回页面图片"]
+        Z3["POST /api/manual-assign → 手动改归属"]
+        Z4["POST /api/rename-node → 手动改节点名"]
+        Z5["POST /api/apply-manual → 提交所有改动"]
+    end
+
+    subgraph service["case_service.py — 总调度"]
+        C --> D["① 输入解析"]
+        D --> E["② OCR 识别"]
+        E --> F["③ 患者信息提取"]
+        E --> G["④ 节点生成"]
+        F --> H["组装最终结果\n返回 JSON"]
+        G --> H
+    end
+
+    subgraph parse["input_parser.py — 输入解析"]
+        D --> D1["PDF → render_pdf_pages()\n逐页渲染为图片\n工具：pypdfium2"]
+        D --> D2["图片 → 直接收集路径"]
+        D1 --> D3["统一封装为 PageInput\npage_id / page_number\nimage_path / source_type"]
+        D2 --> D3
+    end
+
+    subgraph engine["ocr_engine.py — 双模级联调度"]
+        E --> E1["v6_tiny 主模型推理\nanalyze_image_header_only()"]
+        E1 --> E2{"置信度 < 0.75?"}
+        E2 -->|否| E5["ocr_model = v6_tiny"]
+        E2 -->|是| E3["v5_mobile 回退推理\nanalyze_image_header_only()"]
+        E3 --> E4{"v5 结果更好?"}
+        E4 -->|是| E6["ocr_model = v5_mobile_fallback"]
+        E4 -->|否| E7["ocr_model = v6_tiny_fallback_miss"]
+    end
+
+    subgraph batch["batch_analyze_rapidocr.py — 单页 OCR 核心"]
+        F1["裁剪表头区域\nprepare_header_crop_for_ocr()\n取图片上方 35%"]
+        F1 --> F2{"图片横向?\n宽高比 ≥ 1.2"}
+        F2 -->|是| F3["旋转 90°/270° 各试一次\n取文字块更多的方向"]
+        F2 -->|否| F4["直接推理"]
+        F3 --> F4
+        F4 --> F5["RapidOCR 推理\n输出文字块 + 坐标 + 得分"]
+        F5 --> F6["collect_rapidocr_blocks()\n过滤低分块 min_score=0.55"]
+        F6 --> F7["extract_title_candidate()\n取最顶部文字块为标题候选"]
+        F7 --> F8["classify_page()\n与 document_types.json 匹配"]
+        F8 --> F9["输出 classification\nname / confidence / method / stage"]
+    end
+
+    subgraph patient["patient_extractor.py — 患者信息"]
+        F --> P1["正则匹配 '姓名：XXX'\n正则匹配 '病案号：XXXXXX'"]
+        P1 --> P2["合理性校验\n过滤噪声 / 表单标签 / 涂黑字符"]
+        P2 --> P3["输出 patient_name\nmedical_record_number"]
+    end
+
+    subgraph nodegen["node_generator.py — 节点切分"]
+        G --> G1["按页码排序所有页面"]
+        G1 --> G2{"has_reliable_title?\n置信度 ≥ 0.65\nmethod = header_match"}
+        G2 -->|是| G3["resolve_node_name()\n查 node_mapping.json 归一化"]
+        G3 --> G4["创建新节点 / 归入同名节点"]
+        G2 -->|否| G5{"has_suspicious_title?\n低置信度但有标题候选"}
+        G5 -->|是| G6["创建疑似节点\nneed_review = True"]
+        G5 -->|否| G7{"can_be_continuation?\n且前一页相邻"}
+        G7 -->|有续页信号| G8["归入前节点\nneed_review = False"]
+        G7 -->|无续页信号| G9["归入前节点\nneed_review = True"]
+        G7 -->|不相邻或无前节点| G10["创建兜底节点\n其他记录"]
+    end
+
+    subgraph config["配置文件（人工可维护）"]
+        C1["document_types.json\n合法文书类型名称库（含别名）"]
+        C2["node_mapping.json\n节点命名归一化规则\nexact_aliases / suffix_normalization\nprefix_suffix_normalization"]
+    end
+
+    H -->|JSON| server
+    server -->|HTTP 响应| frontend
+    batch -.->|查询文书库| C1
+    nodegen -.->|查询归一化规则| C2
+    batch -.->|调用| A2
+    parse -.->|调用| A1
+
+    subgraph analysis["analysis.py — 底层图像工具库"]
+        A1["render_pdf_pages()\npypdfium2 渲染 PDF"]
+        A2["normalize_text()\nlooks_like_document_title()"]
+    end
+
+    subgraph frontend["node_viewer/ — 前端"]
+        N1["index.html — 页面结构"]
+        N2["app.js — 节点树 / 图片 / OCR信息栏\n手动改动提交"]
+        N3["style.css — 界面样式"]
+    end
+  </div>
+
+  <script>
+    mermaid.initialize({ startOnLoad: true, theme: 'default', flowchart: { curve: 'basis' } });
+  </script>
+</body>
+</html>

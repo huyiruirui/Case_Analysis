@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>病案节点预览</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <aside class="sidebar">
+      <header class="patient-header">
+        <div class="patient-avatar" aria-hidden="true">病</div>
+        <div class="patient-info">
+          <div class="patient-field">
+            <strong id="patientName">患者姓名待识别</strong>
+            <button id="editPatientName" class="patient-edit-btn" type="button" title="手动填写姓名">编辑</button>
+          </div>
+          <div class="patient-field">
+            <span id="recordNumber">病案号待识别</span>
+            <button id="editRecordNumber" class="patient-edit-btn" type="button" title="手动填写病案号">编辑</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="patientEditPanel" class="patient-edit-panel" hidden>
+        <p id="patientEditLabel" class="patient-edit-label"></p>
+        <input id="patientEditInput" class="patient-edit-input" type="text">
+        <div class="patient-edit-actions">
+          <button id="patientEditCancel" type="button">取消</button>
+          <button id="patientEditSave" type="button" class="primary">保存</button>
+        </div>
+      </div>
+
+      <section class="upload-panel">
+        <label class="upload-label" for="medicalFiles">
+          <span>选择病历文件</span>
+          <small>一个 PDF，或多张图片</small>
+        </label>
+        <input
+          id="medicalFiles"
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png,.bmp,.tif,.tiff,application/pdf,image/*"
+          multiple
+        >
+        <div id="selectedFiles" class="selected-files">尚未选择文件</div>
+        <button id="analyzeButton" type="button" disabled>开始识别并生成节点</button>
+        <button id="cancelButton" type="button" hidden>取消识别</button>
+        <p id="uploadStatus" class="upload-status" aria-live="polite"></p>
+      </section>
+
+      <div class="node-heading">
+        <h1>病案节点</h1>
+        <div class="node-heading-row">
+          <p id="caseSummary">请先上传 PDF 或图片</p>
+          <div class="node-heading-actions">
+            <button id="resetOverridesBtn" class="reset-overrides-btn" disabled title="清除此PDF已保存的人工改动，下次识别时显示原始OCR结果">清除改动</button>
+            <button id="newCaseBtn" class="new-case-btn" disabled title="清除当前结果，准备处理下一份病历">新病历</button>
+            <button id="applyManualBtn" class="apply-btn" disabled title="应用手动改动并重新生成节点">
+              <span class="apply-icon">↺</span>
+              <span id="applyBadge" class="apply-badge" hidden>0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <nav id="nodeList" class="node-list" aria-label="病案节点列表"></nav>
+
+      <a href="./config.html" target="_blank" class="config-entry-link">⚙ 维护配置规则</a>
+    </aside>
+
+    <main class="viewer">
+      <header class="viewer-toolbar">
+        <div>
+          <strong id="currentNodeName">病历预览</strong>
+          <span id="currentPageText"></span>
+        </div>
+        <div class="page-actions">
+          <button id="previousPage" type="button" title="上一页" aria-label="上一页">上一页</button>
+          <button id="nextPage" type="button" title="下一页" aria-label="下一页">下一页</button>
+        </div>
+      </header>
+
+      <div id="pageViewer" class="page-viewer" tabindex="0">
+        <div class="empty-state">
+          <strong>等待病历文件</strong>
+          <span>从左侧上传 PDF 或图片后，将在这里生成病历页面和节点。</span>
+        </div>
+      </div>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
